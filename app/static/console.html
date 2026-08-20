@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IdentityHub — Directory Administration</title>
+<style>
+  /* Deliberately plain. This is meant to look like the internal tool that has
+     been running since 2014 and has no API - which is the point. */
+  body { font-family: Tahoma, Verdana, sans-serif; font-size: 13px; background: #d8dde2; margin: 0; color: #1b1b1b; }
+  .titlebar { background: #1f3b52; color: #fff; padding: 8px 14px; font-size: 14px; font-weight: bold; }
+  .titlebar span { font-weight: normal; opacity: .75; font-size: 12px; margin-left: 10px; }
+  .toolbar { background: #eef1f4; border-bottom: 1px solid #b6bfc7; padding: 7px 14px; font-size: 12px; color: #40505d; }
+  .panel { margin: 14px; background: #fff; border: 1px solid #9aa7b1; }
+  .panel h2 { margin: 0; font-size: 13px; padding: 7px 12px; background: #e3e8ec; border-bottom: 1px solid #b6bfc7; }
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #4a5a66;
+       background: #f4f6f8; padding: 7px 12px; border-bottom: 1px solid #c3ccd3; }
+  td { padding: 9px 12px; border-bottom: 1px solid #e3e8ec; vertical-align: middle; }
+  tr:hover td { background: #f7fafc; }
+  .badge { display: inline-block; padding: 2px 8px; font-size: 11px; font-weight: bold; border: 1px solid; }
+  .locked { color: #8a1f14; border-color: #d59a92; background: #fbe9e6; }
+  .active { color: #14602f; border-color: #97c5a9; background: #e8f4ec; }
+  .tier { font-size: 11px; color: #6b7a86; }
+  .tier.priv { color: #8a1f14; font-weight: bold; }
+  button { font-family: inherit; font-size: 11px; padding: 4px 9px; margin-right: 4px;
+           border: 1px solid #8f9ba5; background: linear-gradient(#fdfdfd, #e8ecef); cursor: pointer; }
+  button:hover { background: linear-gradient(#fff, #dde3e8); }
+  button:focus-visible { outline: 2px solid #1f3b52; outline-offset: 1px; }
+  .groups { font-size: 11px; color: #4a5a66; }
+  .foot { padding: 8px 14px; font-size: 11px; color: #5b6b77; }
+</style>
+</head>
+<body>
+  <div class="titlebar">IdentityHub 4.2 <span>Directory Administration — internal use only</span></div>
+  <div class="toolbar">Signed in as <b>agent@svc</b> · service principal · least-privilege role: <b>DirectoryOperator</b></div>
+
+  <div class="panel">
+    <h2>Directory</h2>
+    <table>
+      <thead>
+        <tr><th>User</th><th>Status</th><th>Tier</th><th>VPN cert</th><th>Groups</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="foot">This console has no public API. Any automation has to drive this interface.</div>
+  </div>
+
+<script>
+async function call(action, email, group) {
+  await fetch('/console/api/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email, group: group })
+  });
+  load();
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function load() {
+  const users = await (await fetch('/console/api/users')).json();
+  document.getElementById('rows').innerHTML = users.map(u => `
+    <tr data-row="${esc(u.email)}">
+      <td><b>${esc(u.name)}</b><br><span class="tier">${esc(u.email)} · ${esc(u.department)}</span></td>
+      <td><span class="badge ${u.status === 'Locked' ? 'locked' : 'active'}"
+                data-status-for="${esc(u.email)}">${esc(u.status)}</span></td>
+      <td><span class="tier ${u.tier === 'privileged' ? 'priv' : ''}">${esc(u.tier)}</span></td>
+      <td>${u.cert_valid ? 'valid' : '<span class="badge locked">expired</span>'}</td>
+      <td class="groups">${u.groups.length ? u.groups.map(esc).join(', ') : '—'}</td>
+      <td style="white-space:nowrap">
+        <button data-action="unlock"         data-email="${esc(u.email)}">Unlock</button>
+        <button data-action="reset_password" data-email="${esc(u.email)}">Reset password</button>
+        <button data-action="reissue_cert"   data-email="${esc(u.email)}">Reissue cert</button>
+        <button data-action="add_group"      data-email="${esc(u.email)}">Add group</button>
+        <button data-action="lock"           data-email="${esc(u.email)}">Lock</button>
+        <button data-action="clear_password" data-email="${esc(u.email)}">Clear temp pw</button>
+        <button data-action="revoke_cert"    data-email="${esc(u.email)}">Revoke cert</button>
+        <button data-action="remove_group"   data-email="${esc(u.email)}">Remove group</button>
+      </td>
+    </tr>`).join('');
+
+  document.querySelectorAll('button[data-action]').forEach(b => {
+    b.onclick = () => call(b.dataset.action, b.dataset.email,
+                           b.dataset.email.includes('daniel') ? 'FIN-Reporting-RW' : 'Requested-Access-RO');
+  });
+}
+
+load();
+setInterval(load, 2500);
+</script>
+</body>
+</html>

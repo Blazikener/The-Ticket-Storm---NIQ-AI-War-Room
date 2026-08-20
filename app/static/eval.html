@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calibration — Tier-0 Service Desk</title>
+<style>
+  :root{
+    --bg:#FFFFFF; --panel:#F5F6F8;
+    --ink:#141719; --ink2:#5C6670; --ink3:#8A939C;
+    --line:#DFE3E7; --line2:#CBD2D8;
+    --accent:#126E6B; --accent-l:#E5EEED;
+    --pass:#2E7D57; --pass-bg:#E6F2EC;
+    --fail:#A8443A; --fail-bg:#FAEAE7;
+    --warn:#8A6110; --warn-bg:#FBF0DD;
+    --mono:"SF Mono",Consolas,"Roboto Mono",monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.5;}
+  header{display:flex; align-items:center; gap:14px; padding:13px 26px; border-bottom:1px solid var(--line);}
+  header h1{font-size:15.5px; font-weight:650; margin:0;}
+  .spacer{flex:1;}
+  .ghost{background:transparent; border:1px solid var(--line2); color:var(--ink2);
+         padding:6px 13px; font-size:13px; text-decoration:none; border-radius:6px;}
+  .ghost:hover{color:var(--ink); border-color:var(--accent);}
+  .meta{font-size:12.5px; color:var(--ink3);}
+
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1px;
+         background:var(--line); border-bottom:1px solid var(--line);}
+  .stat{background:var(--bg); padding:16px 22px;}
+  .stat .l{font-size:10.5px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:var(--ink3);}
+  .stat .v{font-family:var(--mono); font-size:30px; font-weight:600; margin-top:6px; letter-spacing:-1px;}
+  .stat .v.good{color:var(--pass);} .stat .v.bad{color:var(--fail);} .stat .v.on{color:var(--accent);}
+  .stat .n{font-size:11.5px; color:var(--ink3); margin-top:4px;}
+
+  main{padding:24px 26px 40px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:28px;}
+  @media(max-width:980px){main{grid-template-columns:1fr;}}
+  h2{font-size:10.5px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:var(--ink3); margin:0 0 12px;}
+  .note{font-size:13px; color:var(--ink2); margin:10px 0 0;}
+  .card{border:1px solid var(--line); border-radius:8px; padding:18px; background:var(--bg);}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--ink3);
+     font-weight:700; padding:7px 9px; border-bottom:1px solid var(--line);}
+  td{padding:7px 9px; border-bottom:1px solid var(--line);}
+  tr:last-child td{border-bottom:none;}
+  td.n{font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap;}
+  tr.hi td{background:var(--accent-l); font-weight:600;}
+  tr.best td{background:var(--pass-bg);}
+  .bar{display:inline-block; height:9px; background:var(--accent); border-radius:2px; vertical-align:middle;}
+  .warnbox{background:var(--warn-bg); border:1px solid #DCC189; border-radius:8px; padding:14px 16px; font-size:13.5px;}
+  .warnbox b{display:block; margin-bottom:5px;}
+  .warnbox ul{margin:6px 0 0; padding-left:18px;}
+  .warnbox li{margin-bottom:5px;}
+  .full{grid-column:1 / -1;}
+  .err{padding:40px 26px; color:var(--fail);}
+</style>
+</head>
+<body>
+<header>
+  <h1>Classifier calibration</h1>
+  <span class="meta" id="sub"></span>
+  <span class="spacer"></span>
+  <a class="ghost" href="/">Back to the console</a>
+</header>
+<div id="root"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const pct = v => (100*v).toFixed(1) + "%";
+
+function reliabilityChart(bins, calBins){
+  const W=460, H=340, P=44;
+  const x = v => P + v*(W-P-14);
+  const y = v => H-P - v*(H-P-14);
+
+  let g = "";
+  // grid
+  for (let i=0;i<=5;i++){
+    const t=i/5;
+    g += `<line x1="${x(0)}" y1="${y(t)}" x2="${x(1)}" y2="${y(t)}" stroke="#EDEFF2"/>`;
+    g += `<line x1="${x(t)}" y1="${y(0)}" x2="${x(t)}" y2="${y(1)}" stroke="#EDEFF2"/>`;
+    g += `<text x="${x(0)-8}" y="${y(t)+4}" text-anchor="end" font-size="10" fill="#8A939C">${t.toFixed(1)}</text>`;
+    g += `<text x="${x(t)}" y="${y(0)+16}" text-anchor="middle" font-size="10" fill="#8A939C">${t.toFixed(1)}</text>`;
+  }
+  // perfect calibration
+  g += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#8A939C" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  g += `<text x="${x(0.63)}" y="${y(0.70)}" font-size="10.5" fill="#8A939C" transform="rotate(-38 ${x(0.63)} ${y(0.70)})">perfect calibration</text>`;
+
+  const maxN = Math.max(...bins.map(b=>b.n), 1);
+  const path = ps => ps.map((p,i)=>(i?"L":"M")+x(p.confidence)+" "+y(p.accuracy)).join(" ");
+
+  if (calBins && calBins.length){
+    g += `<path d="${path(calBins)}" fill="none" stroke="#2E7D57" stroke-width="2" opacity=".55"/>`;
+    calBins.forEach(b=>{ g += `<circle cx="${x(b.confidence)}" cy="${y(b.accuracy)}" r="4" fill="#2E7D57" opacity=".55"/>`; });
+  }
+  g += `<path d="${path(bins)}" fill="none" stroke="#126E6B" stroke-width="2.5"/>`;
+  bins.forEach(b=>{
+    const r = 4 + 8*Math.sqrt(b.n/maxN);
+    g += `<circle cx="${x(b.confidence)}" cy="${y(b.accuracy)}" r="${r}" fill="#126E6B" fill-opacity=".2" stroke="#126E6B" stroke-width="1.8"/>`;
+    g += `<title>${b.n} tickets · confidence ${b.confidence.toFixed(2)} · accuracy ${b.accuracy.toFixed(2)}</title>`;
+  });
+
+  g += `<text x="${x(0.5)}" y="${H-6}" text-anchor="middle" font-size="11.5" fill="#5C6670">stated confidence</text>`;
+  g += `<text x="14" y="${y(0.5)}" text-anchor="middle" font-size="11.5" fill="#5C6670" transform="rotate(-90 14 ${y(0.5)})">observed accuracy</text>`;
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"
+     aria-label="Reliability diagram: stated confidence against observed accuracy">${g}</svg>`;
+}
+
+function render(d){
+  const s = d.summary, c = d.calibration;
+  $("sub").textContent = `${s.n} tickets · ${s.backend} · ${s.model}`;
+
+  const cr = d.coverage_risk;
+  const current = cr.find(r => Math.abs(r.threshold - s.autonomy_threshold) < 0.001);
+  const zeroRisk = cr.filter(r => r.risk === 0);
+  const best = zeroRisk.length ? zeroRisk.reduce((a,b)=> b.coverage>a.coverage?b:a) : null;
+
+  $("root").innerHTML = `
+  <section class="stats">
+    <div class="stat"><div class="l">Tickets</div><div class="v">${s.n}</div>
+      <div class="n">${s.ambiguous_n} deliberately ambiguous</div></div>
+    <div class="stat"><div class="l">Accuracy</div><div class="v good">${pct(s.accuracy)}</div>
+      <div class="n">category exactly right</div></div>
+    <div class="stat"><div class="l">Calibration error</div>
+      <div class="v ${s.ece>0.15?"bad":"good"}">${s.ece.toFixed(3)}</div>
+      <div class="n">ECE — 0 is perfect</div></div>
+    <div class="stat"><div class="l">At threshold ${s.autonomy_threshold}</div>
+      <div class="v on">${pct(s.autonomous_coverage)}</div>
+      <div class="n">acted on autonomously</div></div>
+    <div class="stat"><div class="l">Accuracy when acting</div>
+      <div class="v good">${s.autonomous_accuracy==null?"—":pct(s.autonomous_accuracy)}</div>
+      <div class="n">${s.autonomous_n} tickets above threshold</div></div>
+    <div class="stat"><div class="l">Ambiguous reaching autonomy</div>
+      <div class="v ${s.ambiguous_reaching_autonomy?"bad":"good"}">${s.ambiguous_reaching_autonomy}</div>
+      <div class="n">of ${s.ambiguous_n} — should be 0</div></div>
+  </section>
+
+  <main>
+    <div>
+      <h2>Reliability diagram</h2>
+      <div class="card">
+        ${reliabilityChart(d.reliability, c ? c.calibrated_bins : null)}
+        <p class="note">Each point is a confidence bin, sized by how many tickets fell in it.
+        On the dashed line, stated confidence equals observed accuracy. <b>Above</b> the line
+        means the classifier is <b>under-confident</b> — it is right more often than it claims.
+        ${c ? `The faint green line is the same held-out data after calibration.` : ""}</p>
+      </div>
+
+      ${c ? `<h2 style="margin-top:24px">Calibration, fitted and held out</h2>
+      <div class="card">
+        <table>
+          <tr><td>Fitted on</td><td class="n">${c.train_n} tickets</td></tr>
+          <tr><td>Reported on</td><td class="n">${c.test_n} held out</td></tr>
+          <tr><td>Raw ECE</td><td class="n">${c.raw_ece.toFixed(4)}</td></tr>
+          <tr><td><b>Calibrated ECE</b></td><td class="n"><b>${c.calibrated_ece.toFixed(4)}</b></td></tr>
+        </table>
+        <p class="note">The mapping is fitted on one split and only ever reported on the other,
+        so this is a genuine out-of-sample improvement rather than a fit to the same data.</p>
+      </div>` : ""}
+    </div>
+
+    <div>
+      <h2>Coverage and risk by threshold</h2>
+      <div class="card">
+        <table>
+          <thead><tr><th>Threshold</th><th style="text-align:right">Coverage</th>
+            <th style="text-align:right">Risk</th><th style="text-align:right">Acted on</th></tr></thead>
+          <tbody>${cr.map(r=>{
+            const cls = (current && r.threshold===current.threshold) ? "hi"
+                      : (best && r.threshold===best.threshold ? "best" : "");
+            return `<tr class="${cls}">
+              <td class="n">${r.threshold.toFixed(2)}</td>
+              <td class="n"><span class="bar" style="width:${Math.round(r.coverage*70)}px"></span> ${pct(r.coverage)}</td>
+              <td class="n">${pct(r.risk)}</td>
+              <td class="n">${r.n}</td></tr>`;
+          }).join("")}</tbody>
+        </table>
+        <p class="note">Teal row is the threshold currently configured. Green row is the
+        widest coverage still carrying zero measured risk.</p>
+      </div>
+
+      <h2 style="margin-top:24px">Per category</h2>
+      <div class="card">
+        <table>
+          <thead><tr><th>Category</th><th style="text-align:right">n</th>
+            <th style="text-align:right">Recall</th><th style="text-align:right">Precision</th>
+            <th style="text-align:right">Mean conf</th></tr></thead>
+          <tbody>${d.per_category.map(r=>`<tr>
+            <td>${esc(r.category)}</td>
+            <td class="n">${r.n}</td>
+            <td class="n">${r.recall.toFixed(3)}</td>
+            <td class="n">${r.precision==null?"—":r.precision.toFixed(3)}</td>
+            <td class="n">${r.mean_conf.toFixed(3)}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="full">
+      <div class="warnbox">
+        <b>Read this before quoting any number above</b>
+        <ul>${d.caveats.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>
+      </div>
+    </div>
+  </main>`;
+}
+
+(async () => {
+  const res = await fetch("/api/eval");
+  if (!res.ok){
+    $("root").innerHTML = '<div class="err">No results yet. Run <code>python evaluate.py</code> first.</div>';
+    return;
+  }
+  render(await res.json());
+})();
+</script>
+</body>
+</html>

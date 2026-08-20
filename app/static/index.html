@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tier-0 Autonomous Service Desk</title>
+<style>
+  :root{
+    --bg:#FFFFFF; --panel:#F5F6F8; --sunk:#EDEFF2;
+    --ink:#141719; --ink2:#5C6670; --ink3:#8A939C;
+    --line:#DFE3E7; --line2:#CBD2D8;
+    --accent:#126E6B; --accent-l:#E5EEED; --accent-d:#0B5250;
+    --pass:#2E7D57; --pass-bg:#E6F2EC;
+    --fail:#A8443A; --fail-bg:#FAEAE7;
+    --warn:#8A6110; --warn-bg:#FBF0DD;
+    --mono:"SF Mono",Consolas,"Roboto Mono",monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    --r:8px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--sans);
+    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit; cursor:pointer; border-radius:6px;}
+  button:focus-visible,select:focus-visible,textarea:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; gap:14px;
+    padding:13px 26px; border-bottom:1px solid var(--line);
+  }
+  header h1{font-size:15.5px; font-weight:650; margin:0; letter-spacing:-.1px;}
+  .pill{
+    font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+    padding:3px 9px; border-radius:4px;
+  }
+  .pill.live{background:var(--accent-l); color:var(--accent);}
+  .pill.offline{background:var(--warn-bg); color:var(--warn);}
+  .meta{font-size:12.5px; color:var(--ink3);}
+  .spacer{flex:1;}
+  .ghost{
+    background:transparent; border:1px solid var(--line2); color:var(--ink2);
+    padding:6px 13px; font-size:13px; text-decoration:none; display:inline-block;
+  }
+  .ghost:hover{color:var(--ink); border-color:var(--accent);}
+
+  /* ---------- hero readouts ---------- */
+  .hero{
+    display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:1px;
+    background:var(--line); border-bottom:1px solid var(--line);
+  }
+  .read{background:var(--bg); padding:18px 26px;}
+  .read .lbl{
+    font-size:10.5px; font-weight:700; letter-spacing:.11em;
+    text-transform:uppercase; color:var(--ink3); margin-bottom:8px;
+  }
+  .big{
+    font-family:var(--mono); font-variant-numeric:tabular-nums;
+    font-size:52px; font-weight:600; line-height:1; letter-spacing:-1.5px;
+  }
+  .big.on{color:var(--accent);}
+  .sub{font-size:12.5px; color:var(--ink3); margin-top:9px;}
+  .sub s{text-decoration:none; font-family:var(--mono);}
+
+  /* confidence gauge */
+  .gauge{position:relative; margin-top:14px;}
+  .track{
+    position:relative; height:26px; border-radius:4px; overflow:hidden;
+    background:linear-gradient(to right,
+      var(--fail-bg) 0%, var(--fail-bg) 55%,
+      var(--warn-bg) 55%, var(--warn-bg) 80%,
+      var(--accent-l) 80%, var(--accent-l) 100%);
+    border:1px solid var(--line);
+  }
+  .fillbar{
+    position:absolute; left:0; top:0; bottom:0; width:0;
+    background:var(--accent); opacity:.85;
+    transition:width .55s cubic-bezier(.2,.7,.3,1);
+  }
+  .fillbar.b{background:var(--warn);}
+  .fillbar.c{background:var(--fail);}
+  .tick{position:absolute; top:0; bottom:0; width:2px; background:var(--ink); opacity:.42;}
+  .ticks{position:relative; height:15px; margin-top:5px; font-size:10.5px; color:var(--ink3);}
+  .ticks span{position:absolute; transform:translateX(-50%); font-family:var(--mono);}
+  .zones{display:flex; justify-content:space-between; font-size:10.5px; color:var(--ink3); margin-top:2px;}
+
+  /* ---------- layout ---------- */
+  main{display:grid; grid-template-columns:1.3fr 1fr; gap:0;}
+  .col{padding:22px 26px; min-width:0;}
+  .col + .col{border-left:1px solid var(--line);}
+  h2.sec{
+    font-size:10.5px; font-weight:700; letter-spacing:.11em; text-transform:uppercase;
+    color:var(--ink3); margin:0 0 12px;
+  }
+  .stream + h2.sec, .go + h2.sec{margin-top:26px;}
+
+  /* ---------- ticket input ---------- */
+  textarea{
+    width:100%; min-height:76px; resize:vertical; font:inherit;
+    background:var(--bg); color:var(--ink);
+    border:1px solid var(--line2); border-radius:var(--r); padding:11px 13px;
+  }
+  .row{display:flex; align-items:center; gap:10px; margin-top:11px; flex-wrap:wrap;}
+  select{
+    font:inherit; font-size:13px; padding:6px 9px;
+    border:1px solid var(--line2); border-radius:6px; background:var(--bg); color:var(--ink);
+  }
+  .chips{display:flex; flex-wrap:wrap; gap:7px; margin:12px 0 14px;}
+  .chip{
+    background:var(--panel); border:1px solid var(--line); color:var(--ink2);
+    padding:6px 11px; font-size:12.5px;
+  }
+  .chip:hover{color:var(--ink); border-color:var(--accent); background:var(--accent-l);}
+  .chip b{color:var(--ink); font-weight:650;}
+  .go{
+    background:var(--accent); border:none; color:#fff; font-weight:650;
+    padding:11px 26px; font-size:14.5px;
+  }
+  .go:hover{background:var(--accent-d);}
+  .go:disabled{opacity:.4; cursor:default;}
+
+  /* ---------- agent viewport ---------- */
+  .viewport{
+    border:1px solid var(--line); border-radius:var(--r); overflow:hidden;
+    background:var(--panel); margin-bottom:4px;
+  }
+  .viewport img{
+    width:100%; display:block; animation:fadein .22s ease both;
+    background:#fff;
+  }
+  @keyframes fadein{from{opacity:.35;} to{opacity:1;}}
+  .viewport .cap{
+    padding:8px 12px; font-size:12.5px; color:var(--ink2);
+    border-top:1px solid var(--line); background:var(--bg);
+    display:flex; align-items:center; gap:8px;
+  }
+  .viewport .dot{
+    width:7px; height:7px; border-radius:50%; background:var(--fail); flex:none;
+    animation:pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.3;}}
+
+  /* ---------- activity stream ---------- */
+  .stream{display:flex; flex-direction:column; gap:1px; background:var(--line);
+          border:1px solid var(--line); border-radius:var(--r); overflow:hidden;}
+  .ev{
+    background:var(--bg); padding:9px 13px; display:grid;
+    grid-template-columns:46px 1fr; gap:11px; font-size:13.5px;
+    animation:slidein .28s ease both;
+  }
+  .ev .t{font-family:var(--mono); font-size:11.5px; color:var(--ink3); padding-top:2px;}
+  .ev .d{color:var(--ink2); font-size:12.5px; margin-top:1px;}
+  .ev b{font-weight:600;}
+  .ev.act{background:var(--accent-l);}
+  @keyframes slidein{from{opacity:0; transform:translateY(-5px);} to{opacity:1; transform:none;}}
+  .empty{color:var(--ink3); font-size:13px; padding:14px 2px;}
+
+  /* ---------- gates ---------- */
+  .gates{display:flex; flex-direction:column; gap:6px;}
+  .gate{
+    display:grid; grid-template-columns:22px 1fr auto; gap:11px; align-items:start;
+    border:1px solid var(--line); border-radius:var(--r); padding:10px 12px;
+    background:var(--bg); opacity:0; animation:pop .3s ease forwards;
+  }
+  @keyframes pop{from{opacity:0; transform:translateY(4px) scale(.99);} to{opacity:1; transform:none;}}
+  .mark{
+    width:20px; height:20px; border-radius:50%; display:grid; place-items:center;
+    font-size:12px; font-weight:800; color:#fff; margin-top:1px;
+  }
+  .gate.pass .mark{background:var(--pass);}
+  .gate.fail .mark{background:var(--fail);}
+  .gate.skip .mark{background:var(--line2); color:var(--ink3);}
+  .gate.pass{background:var(--pass-bg); border-color:#BFDCCD;}
+  .gate.fail{background:var(--fail-bg); border-color:#E8C4BD;}
+  .gate.skip{opacity:.62;}
+  .gate .name{font-weight:600; font-size:13.5px;}
+  .gate .ctl{font-size:11.5px; color:var(--ink3); margin-top:2px;}
+  .gate .det{font-size:12.5px; color:var(--ink2); margin-top:3px;}
+  .lanechip{
+    font-family:var(--mono); font-size:11px; font-weight:700;
+    padding:3px 7px; border-radius:4px; white-space:nowrap; margin-top:1px;
+  }
+  .lanechip.B{background:var(--warn-bg); color:var(--warn);}
+  .lanechip.C{background:var(--fail-bg); color:var(--fail);}
+
+  .ghost.armed{border-color:var(--fail); color:var(--fail); font-weight:650;}
+  .banner{
+    background:var(--warn-bg); border:1px solid #DCC189; border-radius:var(--r);
+    padding:10px 13px; margin-top:12px; font-size:13px; color:var(--ink2);
+    animation:pop .3s ease both;
+  }
+  .banner b{color:var(--ink);}
+  .undo{background:transparent; border:1px solid var(--accent); color:var(--accent);
+        padding:8px 16px; font-weight:600;}
+  .undo:hover{background:var(--accent-l);}
+  .undo:disabled{opacity:.45; cursor:default;}
+
+  /* ---------- verdict ---------- */
+  .verdict{
+    border-radius:var(--r); padding:16px 18px; margin-top:16px;
+    animation:pop .35s ease both; border:1px solid;
+  }
+  .verdict.A{background:var(--accent-l); border-color:var(--accent);}
+  .verdict.B{background:var(--warn-bg); border-color:#DCC189;}
+  .verdict.C{background:var(--fail-bg); border-color:#E0B0A8;}
+  .verdict .vh{display:flex; align-items:center; gap:11px; margin-bottom:7px;}
+  .vlane{
+    font-family:var(--mono); font-size:20px; font-weight:700;
+    width:34px; height:34px; border-radius:7px; display:grid; place-items:center; color:#fff;
+  }
+  .verdict.A .vlane{background:var(--accent);}
+  .verdict.B .vlane{background:var(--warn);}
+  .verdict.C .vlane{background:var(--fail);}
+  .verdict h3{margin:0; font-size:16.5px; font-weight:650;}
+  .verdict p{margin:0 0 4px; font-size:13.5px; color:var(--ink2);}
+  .btnrow{display:flex; gap:9px; margin-top:13px; flex-wrap:wrap;}
+  .approve{background:var(--accent); border:none; color:#fff; font-weight:650; padding:9px 18px;}
+  .approve:hover{background:var(--accent-d);}
+  .decline{background:transparent; border:1px solid var(--fail); color:var(--fail); padding:9px 18px;}
+  .sopbox{
+    background:var(--bg); border:1px solid var(--line); border-radius:6px;
+    padding:11px 13px; margin-top:11px; font-family:var(--mono); font-size:11.5px;
+    color:var(--ink2); white-space:pre-wrap; max-height:168px; overflow:auto;
+  }
+  .packet{
+    background:rgba(255,255,255,.6); border-radius:6px; padding:9px 12px;
+    margin-top:9px; font-size:12.5px; color:var(--ink2);
+  }
+  .packet code{font-family:var(--mono); color:var(--ink);}
+
+  /* ---------- audit ---------- */
+  .audit{border-top:1px solid var(--line); padding:20px 26px 34px;}
+  .scroll{overflow-x:auto;}
+  .atable{width:100%; border-collapse:collapse; font-size:12.5px; min-width:44rem;}
+  .atable th{
+    text-align:left; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--ink3); font-weight:700; padding:7px 11px; border-bottom:1px solid var(--line);
+  }
+  .atable td{padding:8px 11px; border-bottom:1px solid var(--line); vertical-align:top;}
+  .atable tr:last-child td{border-bottom:none;}
+  .atable .m{color:var(--ink3); font-family:var(--mono); font-size:11.5px; white-space:nowrap;}
+  .tag{
+    font-family:var(--mono); font-size:10.5px; font-weight:700;
+    padding:2px 6px; border-radius:4px;
+  }
+  .tag.success{background:var(--pass-bg); color:var(--pass);}
+  .tag.escalated{background:var(--fail-bg); color:var(--fail);}
+  .tag.declined{background:var(--warn-bg); color:var(--warn);}
+  .tag.other{background:var(--sunk); color:var(--ink2);}
+
+  @media (max-width:1080px){
+    main{grid-template-columns:1fr;}
+    .col + .col{border-left:none; border-top:1px solid var(--line);}
+    .hero{grid-template-columns:1fr;}
+    .big{font-size:42px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Tier-0 Autonomous Service Desk</h1>
+  <span id="mode" class="pill offline">offline</span>
+  <span class="meta" id="modeNote"></span>
+  <span class="spacer"></span>
+  <a class="ghost" href="/eval" target="_blank" rel="noopener">Calibration</a>
+  <a class="ghost" href="/console" target="_blank" rel="noopener">Open IdentityHub</a>
+  <button class="ghost" id="killBtn">Autonomy: on</button>
+  <button class="ghost" id="resetBtn">Reset demo</button>
+</header>
+
+<section class="hero">
+  <div class="read">
+    <div class="lbl">Time to resolution</div>
+    <div class="big" id="clock">00:00.0</div>
+    <div class="sub">Today the same ticket takes <s>48:00:00</s></div>
+  </div>
+  <div class="read">
+    <div class="lbl">Cost to resolve</div>
+    <div class="big on" id="cost">$0.000000</div>
+    <div class="sub" id="tok">metered from real token usage</div>
+  </div>
+  <div class="read">
+    <div class="lbl">Classifier confidence</div>
+    <div class="gauge">
+      <div class="track" id="track">
+        <div class="fillbar" id="fill"></div>
+        <div class="tick" id="tickMin"></div>
+        <div class="tick" id="tickAuto"></div>
+      </div>
+      <div class="ticks" id="tickLabels"></div>
+      <div class="zones">
+        <span>escalate</span><span>assist</span><span>act alone</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div class="col">
+    <h2 class="sec">Raise a ticket</h2>
+    <textarea id="tx" placeholder="Describe an IT problem the way an employee actually would…"></textarea>
+    <div class="row">
+      <span class="meta">Raised by</span>
+      <select id="who"></select>
+      <span class="meta">— authenticated by the channel, not claimed in the ticket</span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <button class="go" id="go">Submit ticket</button>
+
+    <h2 class="sec">What the agent sees</h2>
+    <div class="viewport" id="viewport">
+      <div class="empty" style="padding:22px 14px">The browser view appears here while the agent works.</div>
+    </div>
+
+    <h2 class="sec">What the agent did</h2>
+    <div class="stream" id="stream"><div class="empty">No ticket yet.</div></div>
+  </div>
+
+  <div class="col">
+    <h2 class="sec">Policy gates</h2>
+    <div class="gates" id="gates"><div class="empty">Gates evaluate once a ticket is classified.</div></div>
+    <div id="verdict"></div>
+  </div>
+</main>
+
+<section class="audit">
+  <h2 class="sec">Audit log</h2>
+  <div class="scroll" id="audit"><div class="empty">Nothing yet.</div></div>
+</section>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+
+let timer = null, t0 = 0, runId = null, cfg = {conf_minimum:0.55, conf_autonomous:0.80};
+
+const fmtTime = ms => {
+  const s = ms / 1000;
+  return String(Math.floor(s / 60)).padStart(2,"0") + ":" + (s % 60).toFixed(1).padStart(4,"0");
+};
+const fmtCost = u => {
+  u = Number(u) || 0;
+  return "$" + u.toFixed(u < 0.001 ? 6 : (u < 0.01 ? 5 : 4));
+};
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  cfg = await (await fetch("/api/config")).json();
+
+  const badge = $("mode");
+  badge.textContent = cfg.mode;
+  badge.className = "pill " + (cfg.mode === "live" ? "live" : "offline");
+  $("modeNote").textContent =
+    (cfg.mode === "live" ? cfg.model : "deterministic rules — no API key set, pipeline unchanged")
+    + " · " + cfg.sops + " runbooks";
+
+  $("tickMin").style.left  = (cfg.conf_minimum * 100) + "%";
+  $("tickAuto").style.left = (cfg.conf_autonomous * 100) + "%";
+  $("tickLabels").innerHTML =
+    '<span style="left:' + (cfg.conf_minimum*100) + '%">' + cfg.conf_minimum + '</span>' +
+    '<span style="left:' + (cfg.conf_autonomous*100) + '%">' + cfg.conf_autonomous + '</span>';
+
+  const users = await (await fetch("/console/api/users")).json();
+  $("who").innerHTML = users.map(u =>
+    '<option value="' + esc(u.email) + '">' + esc(u.name) +
+    (u.tier === "privileged" ? " (privileged)" : "") + '</option>'
+  ).join("");
+
+  const tickets = await (await fetch("/api/tickets")).json();
+  $("chips").innerHTML = tickets.map((t,i) =>
+    '<button class="chip" data-i="' + i + '"><b>' + esc(t.id) +
+    '</b> · expects Lane ' + esc(t.lane_expected) + '</button>'
+  ).join("");
+  document.querySelectorAll(".chip").forEach(b => {
+    b.onclick = () => {
+      const t = tickets[b.dataset.i];
+      $("tx").value = t.text;
+      $("who").value = t.user;
+    };
+  });
+
+  await refreshBreaker();
+  loadAudit();
+}
+
+async function refreshBreaker(){
+  const b = await (await fetch("/api/breaker")).json();
+  const btn = $("killBtn");
+  btn.textContent = b.enabled ? "Autonomy: on" : "Autonomy: STOPPED";
+  btn.className = "ghost" + (b.enabled ? "" : " armed");
+  btn.dataset.enabled = b.enabled ? "1" : "0";
+}
+
+/* ---------------- rendering ---------------- */
+function addEvent(title, detail, isAction){
+  const s = $("stream");
+  if (s.querySelector(".empty")) s.innerHTML = "";
+  const el = document.createElement("div");
+  el.className = "ev" + (isAction ? " act" : "");
+  el.innerHTML = '<div class="t">' + ((Date.now()-t0)/1000).toFixed(1) + 's</div>' +
+                 '<div><b>' + title + '</b>' +
+                 (detail ? '<div class="d">' + detail + '</div>' : '') + '</div>';
+  s.appendChild(el);
+}
+
+function setGauge(conf){
+  const fill = $("fill");
+  fill.className = "fillbar" + (conf >= cfg.conf_autonomous ? "" :
+                                (conf >= cfg.conf_minimum ? " b" : " c"));
+  fill.style.width = Math.max(0, Math.min(1, conf)) * 100 + "%";
+}
+
+function renderGates(gates){
+  const box = $("gates");
+  box.innerHTML = "";
+  gates.forEach((g,i) => {
+    const el = document.createElement("div");
+    el.className = "gate " + g.status;
+    el.style.animationDelay = (i * 90) + "ms";
+    const glyph = g.status === "pass" ? "✓" : (g.status === "fail" ? "✕" : "–");
+    const chip = g.status === "fail"
+      ? '<span class="lanechip ' + esc(g.falls_to) + '">→ Lane ' + esc(g.falls_to) + '</span>'
+      : '<span></span>';
+    el.innerHTML = '<div class="mark">' + glyph + '</div>' +
+      '<div><div class="name">' + esc(g.label) + '</div>' +
+      '<div class="ctl">' + esc(g.control) + '</div>' +
+      '<div class="det">' + esc(g.detail) + '</div></div>' + chip;
+    box.appendChild(el);
+  });
+}
+
+function showControl(d){
+  const label = d.control === "repeat_contact"
+    ? "Repeat contact — autonomy withdrawn"
+    : "Circuit breaker — autonomy withdrawn";
+  const el = document.createElement("div");
+  el.className = "banner";
+  el.innerHTML = "<b>" + label + "</b><br>" + esc(d.detail);
+  $("verdict").parentNode.insertBefore(el, $("verdict"));
+}
+
+function addUndo(auditId, undoText){
+  const box = document.createElement("div");
+  box.className = "btnrow";
+  box.innerHTML = '<button class="undo" id="undoBtn">Undo this action</button>' +
+    '<span class="meta" style="align-self:center">' +
+    (undoText ? "compensating transaction: " + esc(undoText) : "") + '</span>';
+  document.querySelector(".verdict").appendChild(box);
+  $("undoBtn").onclick = async () => {
+    $("undoBtn").disabled = true;
+    $("undoBtn").textContent = "Undoing…";
+    const r = await fetch("/api/rollback/" + auditId, {method:"POST"});
+    const j = await r.json();
+    if (!r.ok){ $("undoBtn").textContent = j.error || "Rollback failed"; return; }
+    (j.events || []).forEach(e => {
+      if (e.kind === "frame") showFrame(e.image, e.caption);
+      if (e.kind === "action") addEvent(esc(e.text), "", true);
+    });
+    verdict("C", "Rolled back",
+      "Ran the compensating transaction <code>" + esc(j.compensator) +
+      "</code>. The original audit entry keeps its outcome and is now flagged as undone.");
+    loadAudit();
+  };
+}
+
+function showFrame(b64, caption){
+  $("viewport").innerHTML =
+    '<img alt="Live view of the admin console the agent is operating" src="data:image/jpeg;base64,' + b64 + '">' +
+    '<div class="cap"><span class="dot"></span>' + esc(caption) + '</div>';
+}
+
+function verdict(lane, title, body){
+  $("verdict").innerHTML =
+    '<div class="verdict ' + lane + '">' +
+      '<div class="vh"><div class="vlane">' + lane + '</div><h3>' + title + '</h3></div>' +
+      '<p>' + body + '</p></div>';
+}
+
+function showApproval(d){
+  $("verdict").innerHTML =
+    '<div class="verdict B">' +
+      '<div class="vh"><div class="vlane">B</div><h3>Waiting for a human</h3></div>' +
+      '<p>' + esc(d.reason) + '</p>' +
+      '<div class="packet">Proposed: <code>' + esc(d.label) + '</code>' +
+      (d.sop ? ' · cites ' + esc(d.sop) : '') + '</div>' +
+      '<div class="btnrow">' +
+        '<button class="approve" id="okBtn">Approve</button>' +
+        '<button class="decline" id="noBtn">Decline</button>' +
+      '</div></div>';
+  $("okBtn").onclick = () => approve(true);
+  $("noBtn").onclick = () => approve(false);
+}
+
+async function approve(ok){
+  await fetch("/api/approve/" + runId, {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ approved: ok, approver: "anita.rao@niq.example (line manager)" })
+  });
+  $("verdict").innerHTML = "";
+}
+
+function showEscalation(d){
+  const p = d.packet;
+  $("verdict").innerHTML =
+    '<div class="verdict C">' +
+      '<div class="vh"><div class="vlane">C</div><h3>The agent refused to act</h3></div>' +
+      '<p>' + esc(d.reason) + '</p>' +
+      '<div class="packet"><b>Escalation packet</b><br>guess <code>' +
+        esc(p.category_guess) + '</code> at ' + p.confidence +
+        ' · closest runbook <code>' + esc(p.closest_runbook) + '</code>' +
+        ' · retrieval score ' + p.retrieval_score + '</div>' +
+      '<p style="margin-top:11px"><b>The agent drafted the missing runbook:</b></p>' +
+      '<div class="sopbox">' + esc(d.sop_draft) + '</div>' +
+      '<div class="btnrow"><button class="approve" id="sopBtn">Approve runbook</button>' +
+      '<span class="meta" style="align-self:center">then resubmit the same ticket</span></div>' +
+    '</div>';
+  $("sopBtn").onclick = approveSop;
+}
+
+async function approveSop(){
+  const r = await (await fetch("/api/approve_sop/" + runId, {method:"POST"})).json();
+  verdict("A", "Runbook published",
+    "The corpus now holds " + r.sops + " runbooks. Resubmit the same ticket — it no longer " +
+    "escalates empty-handed.");
+  $("modeNote").textContent = $("modeNote").textContent.replace(/\d+ runbooks/, r.sops + " runbooks");
+}
+
+/* ---------------- run a ticket ---------------- */
+async function submit(){
+  const text = $("tx").value.trim();
+  if (!text) return;
+
+  $("go").disabled = true;
+  $("stream").innerHTML = "";
+  $("gates").innerHTML = '<div class="empty">Evaluating…</div>';
+  $("verdict").innerHTML = "";
+  $("cost").textContent = "$0.000000";
+  setGauge(0);
+
+  t0 = Date.now();
+  clearInterval(timer);
+  timer = setInterval(() => { $("clock").textContent = fmtTime(Date.now() - t0); }, 50);
+
+  const res = await (await fetch("/api/ticket", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ text: text, requester: $("who").value })
+  })).json();
+  runId = res.run_id;
+
+  const es = new EventSource("/api/stream/" + runId);
+  es.onmessage = ev => {
+    const d = JSON.parse(ev.data);
+    handle(d);
+    if (d.kind === "done"){
+      es.close();
+      clearInterval(timer);
+      $("clock").textContent = fmtTime(d.elapsed * 1000);
+      $("go").disabled = false;
+      loadAudit();
+    }
+  };
+  es.onerror = () => { es.close(); clearInterval(timer); $("go").disabled = false; };
+}
+
+function handle(d){
+  switch(d.kind){
+    case "step":
+      addEvent("Ticket received"); break;
+    case "classify":
+      setGauge(d.confidence);
+      addEvent("Classified as <b>" + esc(d.category) + "</b> at " + d.confidence + " confidence",
+               esc(d.summary) + (d.mode !== "live" ? " — " + esc(d.mode) + " classifier" : ""));
+      break;
+    case "retrieve":
+      addEvent(d.sop ? "Runbook matched: " + esc(d.sop) : "No runbook matched",
+               "retrieval score " + d.score);
+      break;
+    case "identity":
+      addEvent(d.email ? "Account identified: " + esc(d.name) : "No account identified",
+               d.email ? esc(d.email) + " · " + esc(d.tier) + " tier" : "");
+      break;
+    case "gates":
+      renderGates(d.gates); break;
+    case "lane":
+      addEvent("Routed to Lane " + esc(d.lane), esc(d.reason)); break;
+    case "action":
+      addEvent(esc(d.text), "", true); break;
+    case "control":
+      showControl(d); break;
+    case "frame":
+      showFrame(d.image, d.caption); break;
+    case "cost":
+      $("cost").textContent = fmtCost(d.usd);
+      $("tok").textContent = d.tokens_in + " in / " + d.tokens_out +
+                             " out · metered from real token usage";
+      break;
+    case "await_approval": showApproval(d); break;
+    case "resolved":
+      verdict("A", "Resolved autonomously",
+        esc(d.action) + " on " + esc(d.target) +
+        (d.approver ? " — approved by " + esc(d.approver) : "") +
+        ". Logged and verified against directory state.");
+      if (d.audit_id) addUndo(d.audit_id, d.undo);
+      break;
+    case "handoff":   verdict("B", "Prepared for a technician", esc(d.text)); break;
+    case "declined":  verdict("C", "Declined by approver",
+                        "No action taken. Recorded in the audit log."); break;
+    case "failed":    verdict("C", "Action could not be verified",
+                        "Degraded to assisted handling rather than reporting a false success."); break;
+    case "escalated": showEscalation(d); break;
+    case "error":     verdict("C", "Error", esc(d.text)); break;
+  }
+}
+
+/* ---------------- audit ---------------- */
+async function loadAudit(){
+  const rows = await (await fetch("/api/audit")).json();
+  const box = $("audit");
+  if (!rows.length){ box.innerHTML = '<div class="empty">Nothing yet.</div>'; return; }
+  const body = rows.map(r => {
+    const cls = ["success","escalated","declined"].indexOf(r.outcome) >= 0 ? r.outcome : "other";
+    return '<tr>' +
+      '<td class="m">' + esc(r.ts) + '</td>' +
+      '<td><b>' + esc(r.action) + '</b><div class="m">' + esc(r.actor) + '</div></td>' +
+      '<td>' + esc(r.target) + '</td>' +
+      '<td><span class="tag ' + cls + '">' + esc(r.outcome) + '</span></td>' +
+      '<td class="m">' + esc(r.lane || "—") + '</td>' +
+      '<td class="m">' + esc(r.sop || "—") + '</td>' +
+      '<td class="m">' + esc(r.detail || "") + '</td></tr>';
+  }).join("");
+  box.innerHTML =
+    '<table class="atable"><thead><tr>' +
+    '<th>Time</th><th>Action</th><th>Target</th><th>Outcome</th>' +
+    '<th>Lane</th><th>Runbook</th><th>Detail</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table>';
+}
+
+/* ---------------- reset ---------------- */
+async function resetDemo(){
+  await fetch("/api/reset", {method:"POST"});
+  $("stream").innerHTML = '<div class="empty">No ticket yet.</div>';
+  $("viewport").innerHTML = '<div class="empty" style="padding:22px 14px">The browser view appears here while the agent works.</div>';
+  $("gates").innerHTML  = '<div class="empty">Gates evaluate once a ticket is classified.</div>';
+  $("verdict").innerHTML = "";
+  $("clock").textContent = "00:00.0";
+  $("cost").textContent  = "$0.000000";
+  setGauge(0);
+  boot();
+}
+
+$("go").onclick = submit;
+$("resetBtn").onclick = resetDemo;
+$("killBtn").onclick = async () => {
+  const on = $("killBtn").dataset.enabled === "1";
+  await fetch("/api/breaker", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ enabled: !on, reason: on ? "stopped by operator on stage" : "" })
+  });
+  refreshBreaker();
+};
+$("tx").addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submit();
+});
+boot();
+</script>
+</body>
+</html>

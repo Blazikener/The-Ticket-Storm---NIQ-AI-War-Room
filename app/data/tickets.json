@@ -1,0 +1,32 @@
+[
+  {
+    "id": "DEMO-1",
+    "lane_expected": "A",
+    "user": "priya.n@niq.example",
+    "text": "Hi - I can't log in this morning, it says my account is locked. Same thing happened after the last long weekend. Can someone unlock it, I have a client call at 10."
+  },
+  {
+    "id": "DEMO-2",
+    "lane_expected": "B",
+    "user": "daniel.k@niq.example",
+    "text": "I need access to the Finance Reporting share for the Q3 close. My manager is Anita Rao. I need it by Wednesday."
+  },
+  {
+    "id": "DEMO-3",
+    "lane_expected": "C",
+    "user": "sana.m@niq.example",
+    "text": "My Tableau extract keeps failing overnight with a schema drift error on the retail panel dataset. It worked last week. Refresh log shows column type mismatch on promo_flag."
+  },
+  {
+    "id": "DEMO-4",
+    "lane_expected": "B",
+    "user": "raghav.admin@niq.example",
+    "text": "Locked out of my admin account, need it unlocked urgently please."
+  },
+  {
+    "id": "DEMO-5",
+    "lane_expected": "A",
+    "user": "meera.s@niq.example",
+    "text": "VPN stopped connecting from home this morning, it says the certificate has expired."
+  }
+]

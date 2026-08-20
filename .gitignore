@@ -1,0 +1,32 @@
+# --- secrets ---
+# .env holds LLM_API_KEY. .env.example is committed as the template instead.
+.env
+
+# --- virtualenv / dependencies ---
+.venv/
+venv/
+env/
+
+# --- python bytecode & tooling caches ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- runtime output, not source ---
+server.log
+*.log
+app/data/audit.jsonl
+
+# --- generated artifacts (rebuild with: python evaluate.py) ---
+app/data/eval_tickets.json
+app/data/eval_results.json
+
+# --- playwright / os noise ---
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db
+desktop.ini
